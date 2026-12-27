@@ -184,15 +184,22 @@ function painel() {
   $('#pab').innerHTML = Object.entries(ABAS).map(([k, n]) => `<button role="tab" data-aba="${k}" aria-selected="${k === aba}">${n}</button>`).join('');
   if (aba === 'pedidos') quadro(); else if (aba === 'cardapio') precos(); else if (aba === 'ajustes') ajustes(); else copia();
 }
+let mins = ler('mins', {}); // pedidos minimizados neste aparelho; os finalizados já começam minimizados
+const ehMin = p => mins[p.id] ?? ['fim', 'cancelado'].includes(p.st);
+const noQuadro = () => pedidos.filter(p => hoje(p) || !['fim', 'cancelado'].includes(p.st));
+function guardaMins() { mins = Object.fromEntries(Object.entries(mins).filter(([id]) => pedidos.some(p => p.id === id))); gravar('mins', mins); quadro(); }
 function comanda(p) {
+  const cls = `tk ${p.st === 'novo' && !vistos.has(p.id) ? 'novo' : ''}`;
+  if (ehMin(p)) return `<article class="${cls} min"><button class="abre" data-min="${p.id}" aria-expanded="false" title="Abrir pedido"><b>Nº ${p.num}</b><span>${esc(p.nome)}</span><i aria-hidden="true"></i></button></article>`;
   const prox = p.st === 'novo' ? ['preparo', 'Aceitar e preparar'] : p.st === 'preparo' ? [p.entrega ? 'saiu' : 'pronto', p.entrega ? 'Saiu para entrega' : 'Pronto para retirar'] : ['saiu', 'pronto'].includes(p.st) ? ['fim', p.entrega ? 'Marcar entregue' : 'Marcar retirado'] : null;
-  return `<article class="tk ${p.st === 'novo' && !vistos.has(p.id) ? 'novo' : ''}"><header><span>Nº ${p.num}</span><span>${new Date(p.quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span></header><div>${esc(p.nome)}, ${esc(p.fone)}</div>
+  return `<article class="${cls}"><button class="abre" data-min="${p.id}" aria-expanded="true" title="Minimizar pedido"><b>Nº ${p.num}</b><span>${esc(p.nome)}</span><i aria-hidden="true"></i></button><div>${new Date(p.quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}, ${esc(p.fone)}</div>
   <ul>${p.itens.map(l => `<li><b>${l.q}x</b> ${esc(l.nome)}${l.obs ? `<small>${esc(l.obs)}</small>` : ''}</li>`).join('')}</ul><div>${p.entrega ? `<b>Entrega:</b> ${esc(p.end)}` : '<b>Retirada no balcão</b>'}</div><div><b>Pagamento:</b> ${esc(p.pag)}${p.troco ? `, troco para ${brl(p.troco)}` : ''}</div>${p.obs ? `<div><b>Obs.:</b> ${esc(p.obs)}</div>` : ''}
   <div class="tt"><span>Total</span><span>${brl(p.total)}</span></div><div class="acoes">${prox ? `<button class="bt" data-st="${p.id},${prox[0]}">${prox[1]}</button>` : ''}<a class="bt zap" target="_blank" rel="noopener" href="${esc(zap(p.fone, textoCliente(p)))}">Avisar no WhatsApp</a>${p.st === 'novo' ? `<button class="bt2" data-st="${p.id},cancelado">Recusar</button>` : ''}</div></article>`;
 }
 function quadro() {
-  const v = pedidos.filter(p => hoje(p) || !['fim', 'cancelado'].includes(p.st)), c = [['Novos', ['novo'], 'Pedidos novos tocam e piscam aqui.'], ['No forno', ['preparo'], 'Aceite um pedido para ele vir para cá.'], ['Saiu ou pronto', ['saiu', 'pronto'], 'Pedidos com o entregador ou no balcão.'], ['Finalizados', ['fim', 'cancelado'], 'O que já foi entregue hoje.']];
-  $('#pcorpo').innerHTML = `<div class="cols">${c.map(([n, s, t]) => { const x = v.filter(p => s.includes(p.st)); return `<div class="col"><h2><span>${n}</span><span>${x.length}</span></h2>${x.map(comanda).join('') || `<p>${t}</p>`}</div>`; }).join('')}</div>`; v.forEach(p => vistos.add(p.id));
+  const v = noQuadro(), c = [['Novos', ['novo'], 'Pedidos novos tocam e piscam aqui.'], ['No forno', ['preparo'], 'Aceite um pedido para ele vir para cá.'], ['Saiu ou pronto', ['saiu', 'pronto'], 'Pedidos com o entregador ou no balcão.'], ['Finalizados', ['fim', 'cancelado'], 'O que já foi entregue hoje.']];
+  const todos = v.length && v.every(ehMin);
+  $('#pcorpo').innerHTML = `${v.length ? `<button class="bt2 mtodos" data-mtodos="${todos ? 0 : 1}">${todos ? 'Abrir todos' : 'Minimizar todos'}</button>` : ''}<div class="cols">${c.map(([n, s, t]) => { const x = v.filter(p => s.includes(p.st)); return `<div class="col"><h2><span>${n}</span><span>${x.length}</span></h2>${x.map(comanda).join('') || `<p>${t}</p>`}</div>`; }).join('')}</div>`; v.forEach(p => vistos.add(p.id));
 }
 function precos() {
   if (!$('#bcard')) $('#pcorpo').innerHTML = `<input id="bcard" type="search" placeholder="Buscar item para mudar o preço" aria-label="Buscar item" style="max-width:420px;margin-bottom:14px"><p class="peq" style="margin-bottom:10px">O que você muda aqui já vale no site do cliente.</p><div class="tab" id="tab"></div>`;
@@ -252,6 +259,8 @@ document.addEventListener('click', e => {
   if (tem('ver')) return acompanha(d.ver);
   if (tem('denovo')) { const p = pedidos.find(x => x.id === d.denovo); p.itens.forEach(l => { if (item(l.id)) sacola.push({ id: l.id, id2: l.id2 || null, tam: l.tam || null, q: l.q, obs: l.obs || '' }); }); return verSacola(); }
   if (tem('aba')) { aba = d.aba; $('#pcorpo').innerHTML = ''; return painel(); }
+  if (tem('min')) { const p = pedidos.find(x => x.id === d.min); if (!p) return; mins[p.id] = !ehMin(p); guardaMins(); return $(`[data-min="${p.id}"]`)?.focus({ preventScroll: true }); }
+  if (tem('mtodos')) { noQuadro().forEach(p => mins[p.id] = d.mtodos === '1'); guardaMins(); return $('[data-mtodos]')?.focus({ preventScroll: true }); }
   if (tem('st')) { const [id, st] = d.st.split(','), p = pedidos.find(x => x.id === id); if (p) guardaPedido({ ...p, st }); return; }
   if (b.id === 'som') { som = !som; if (som) { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); toca(); } b.setAttribute('aria-pressed', som); b.textContent = som ? 'Som ligado' : 'Ligar o som'; return; }
   if (b.id === 'exemplo') return exemplo(); if (tem('semlogo')) { cfg = { ...cfg, logo: '' }; guardaLoja(); prevLogo(); return avisa('Logo retirado'); } if (tem('exp')) return exporta(); if (tem('zera')) return zera(b);

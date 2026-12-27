@@ -263,3 +263,5 @@ const CARDAPIO = [
 {"id": "d-suco-garrafa-1-l-maracuja-com-leite", "c": "bebidas", "n": "Suco Garrafa 1 L Maracujá com Leite", "d": "", "p": 24.0, "f": "suco", "t": []},
 {"id": "d-suco-garrafa-500-ml-maracuja-com-leite", "c": "bebidas", "n": "Suco Garrafa 500 ml Maracujá com Leite", "d": "", "p": 12.0, "f": "suco", "t": []}
 ];
+// Adicionais das esfihas, com o preço de cada um
+const ADICIONAIS = { 'Alho': 2, 'Aliche': 2, 'Azeitona': 0.5, 'Bacon': 2.5, 'Batata palha': 2, 'Catupiry original': 3, 'Cebola': 2, 'Cheddar': 3, 'Ervilha': 2, 'Limão': 0, 'Milho': 2, 'Mussarela': 2, 'Ovo': 2, 'Palmito': 3, 'Presunto': 2, 'Provolone': 3, 'Requeijão': 2.5, 'Sorvete': 3, 'Tomate': 1, 'Tomate seco': 2 };

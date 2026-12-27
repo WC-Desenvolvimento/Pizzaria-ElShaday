@@ -5,7 +5,7 @@ const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const brl = v => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const ler = (k, d) => { try { const v = JSON.parse(localStorage.getItem('pz-' + k)); return v ?? d; } catch { return d; } };
 const gravar = (k, v) => { try { localStorage.setItem('pz-' + k, JSON.stringify(v)); } catch {} };
-const PADRAO = { nome: 'Dona Brasa', zap: '', taxa: 6, abre: '18:00', fecha: '23:40', cidade: 'Piraju/SP', meio: 'maior', logo: '', logoF: 'q', logoT: 88 };
+const PADRAO = { nome: 'Dona Brasa', zap: '', taxa: 3, tent: 80, tret: 45, abre: '18:00', fecha: '23:40', cidade: 'Piraju/SP', meio: 'maior', logo: '', logoF: 'q', logoT: 88 };
 let cfg = { ...PADRAO, ...ler('cfg', {}) }, over = ler('over', {}), pedidos = ler('pedidos', []), sacola = ler('sacola', []), eu = ler('eu', { ids: [] });
 const POR = Object.fromEntries(CARDAPIO.map(i => [i.id, i]));
 const item = id => { const b = POR[id]; return b && { ...b, ...(over[id] || {}) }; };
@@ -55,19 +55,22 @@ let som = false, ctx; function toca() {
 const fone = t => { const d = String(t || '').replace(/\D/g, ''); return d.length === 10 || d.length === 11 ? '55' + d : d; };
 const zap = (n, txt) => 'https://wa.me/' + fone(n) + '?text=' + encodeURIComponent(txt);
 const pz = (a, b, cls = '') => `<div class="pz ${b ? 'meia' : ''} ${cls}"><i style="background-image:url(${img(a)})"></i><i style="background-image:url(${img(b || a)})"></i></div>`;
-const precoDe = l => { if (!l.id) return l.v; const a = item(l.id); if (!a) return l.v; if (!ehPizza(a)) return a.p; const b = l.id2 && item(l.id2), k = l.tam; return b ? (cfg.meio === 'media' ? Math.round((a[k] + b[k]) * 50) / 100 : Math.max(a[k], b[k])) : a[k]; };
+const somaAd = l => (l.ad || []).reduce((s, n) => s + (ADICIONAIS[n] || 0), 0);
+const extra = l => [(l.ad || []).length ? '+ ' + l.ad.join(', ') : '', l.obs ? 'Obs.: ' + l.obs : ''].filter(Boolean);
+const tempo = m => { m = Number(m) || 0; return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`; };
+const precoDe = l => { if (!l.id) return l.v; const a = item(l.id); if (!a) return l.v; if (!ehPizza(a)) return a.p + somaAd(l); const b = l.id2 && item(l.id2), k = l.tam; return b ? (cfg.meio === 'media' ? Math.round((a[k] + b[k]) * 50) / 100 : Math.max(a[k], b[k])) : a[k]; };
 const nomeDe = l => { const a = item(l.id); if (!ehPizza(a)) return (a.c === 'esfihas' ? 'Esfiha ' : '') + a.n; const b = l.id2 && item(l.id2); return `Pizza ${l.tam === 'g' ? 'grande' : 'broto'} ${b ? `½ ${a.n} + ½ ${b.n}` : a.n}`; };
 const fotoDe = l => { const a = item(l.id), b = l.id2 && item(l.id2); return a.f.startsWith('r-') ? pz(a.f, b && b.f) : `<img src="${img(a.f)}" alt="">`; };
 const soma = its => its.reduce((s, l) => s + l.v * l.q, 0);
 const temAlcool = () => sacola.some(l => POR[l.id]?.a);
 
 function textoPedido(p) {
-  return [`*Pedido nº ${p.num} - ${cfg.nome}*`, `${p.nome} - ${p.fone}`, '', ...p.itens.map(l => `${l.q}x ${l.nome}  ${brl(l.v * l.q)}${l.obs ? `\n   Obs.: ${l.obs}` : ''}`), '',
+  return [`*Pedido nº ${p.num} - ${cfg.nome}*`, `${p.nome} - ${p.fone}`, '', ...p.itens.map(l => `${l.q}x ${l.nome}  ${brl(l.v * l.q)}${extra(l).map(x => `\n   ${x}`).join('')}`), '',
     p.entrega ? `*Entrega:* ${p.end}` : '*Retirada no balcão*', p.entrega ? `Taxa de entrega: ${brl(p.taxa)}` : null, `*Total: ${brl(p.total)}*`,
     `*Pagamento:* ${p.pag}${p.troco ? ` (troco para ${brl(p.troco)})` : ''}`, p.obs ? `*Observação:* ${p.obs}` : null].filter(x => x !== null).join('\n');
 }
 function textoCliente(p) {
-  const f = { novo: 'Recebemos o seu pedido e já vamos confirmar.', preparo: 'Seu pedido foi aceito e já está sendo preparado.', saiu: 'Seu pedido saiu para entrega!', pronto: 'Seu pedido está pronto para retirar!', fim: 'Pedido finalizado. Obrigado pela preferência!', cancelado: 'Não conseguimos atender o seu pedido agora. Podemos conversar por aqui?' }[p.st];
+  const f = { novo: 'Recebemos o seu pedido e já vamos confirmar.', preparo: `Seu pedido foi aceito e já está sendo preparado.${p.tempo ? ` Tempo médio: ${tempo(p.tempo)}.` : ''}`, saiu: 'Seu pedido saiu para entrega!', pronto: 'Seu pedido está pronto para retirar!', fim: 'Pedido finalizado. Obrigado pela preferência!', cancelado: 'Não conseguimos atender o seu pedido agora. Podemos conversar por aqui?' }[p.st];
   return `Olá, ${p.nome.split(' ')[0]}! ${f}\n\n${textoPedido(p)}`;
 }
 
@@ -128,28 +131,28 @@ function listaSab() {
 function refaz(foco) { const r = dlg.scrollTop, l = $('#mlista')?.scrollTop; abre(htmlMontar()); listaSab(); dlg.scrollTop = r; if (l) $('#mlista').scrollTop = l; if (foco) $(foco)?.focus({ preventScroll: true }); }
 
 let um;
-function abreItem(id) { const i = item(id); if (!i || i.off) return; if (ehPizza(i)) return montar(id); um = { id, q: 1, obs: '' }; tela = 'item'; htmlItem(); }
-function htmlItem() { const i = item(um.id); abre(`<h2 id="dtit">${esc(nomeDe(um))}</h2><img src="${img(i.f)}" alt="" style="width:min(100%,320px);display:block;margin:18px auto;border-radius:${i.f.startsWith('r-') ? '50%' : '20px'}"><p>${esc(i.d)}</p><label style="display:block;margin-top:16px"><b>Observação</b><input id="mobs" maxlength="140" value="${esc(um.obs)}" style="margin-top:6px"></label><div class="pe"><div class="qt"><button data-uq="-1" aria-label="Diminuir">−</button><output>${um.q}</output><button data-uq="1" aria-label="Aumentar">+</button></div><button class="bt" data-poeum>Adicionar ${brl(i.p * um.q)}</button></div>`, true); }
-function poe(l) { l = { id: l.id, id2: l.meio === false ? null : l.id2 || null, tam: l.tam || null, q: l.q, obs: l.obs.trim() }; const j = sacola.find(x => x.id === l.id && x.id2 === l.id2 && x.tam === l.tam && x.obs === l.obs); if (j) j.q += l.q; else sacola.push(l); contaSacola(); fecha(); avisa('Adicionado à sacola'); }
+function abreItem(id) { const i = item(id); if (!i || i.off) return; if (ehPizza(i)) return montar(id); um = { id, q: 1, obs: '', ad: [] }; tela = 'item'; htmlItem(); }
+function htmlItem() { const i = item(um.id); abre(`<h2 id="dtit">${esc(nomeDe(um))}</h2><img src="${img(i.f)}" alt="" style="width:min(100%,320px);display:block;margin:18px auto;border-radius:${i.f.startsWith('r-') ? '50%' : '20px'}"><p>${esc(i.d)}</p>${i.c === 'esfihas' ? `<details class="adic" ${um.aberto ? 'open' : ''}><summary>Adicionais${um.ad.length ? ` (${um.ad.length})` : ''}</summary><div>${Object.entries(ADICIONAIS).map(([n, v]) => `<label><input type="checkbox" data-ad="${n}" ${um.ad.includes(n) ? 'checked' : ''}><span>${n}</span><b>${v ? '+ ' + brl(v) : 'grátis'}</b></label>`).join('')}</div></details>` : ''}<label style="display:block;margin-top:16px"><b>Observação</b><input id="mobs" maxlength="140" value="${esc(um.obs)}" style="margin-top:6px"></label><div class="pe"><div class="qt"><button data-uq="-1" aria-label="Diminuir">−</button><output>${um.q}</output><button data-uq="1" aria-label="Aumentar">+</button></div><button class="bt" data-poeum>Adicionar ${brl(precoDe(um) * um.q)}</button></div>`, true); }
+function poe(l) { l = { id: l.id, id2: l.meio === false ? null : l.id2 || null, tam: l.tam || null, q: l.q, obs: l.obs.trim(), ad: [...(l.ad || [])].sort() }; const j = sacola.find(x => x.id === l.id && x.id2 === l.id2 && x.tam === l.tam && x.obs === l.obs && String(x.ad || '') === String(l.ad)); if (j) j.q += l.q; else sacola.push(l); contaSacola(); fecha(); avisa('Adicionado à sacola'); }
 
 const limpa = () => { sacola = sacola.filter(l => item(l.id) && !item(l.id).off && (!l.id2 || (item(l.id2) && !item(l.id2).off))); sacola.forEach(l => l.v = precoDe(l)); contaSacola(); };
 function verSacola() {
   tela = 'sacola'; limpa();
-  abre(sacola.length ? `<h2 id="dtit">Sua sacola</h2><ul class="linhas">${sacola.map((l, n) => `<li>${fotoDe(l)}<span>${esc(nomeDe(l))}${l.obs ? `<small>${esc(l.obs)}</small>` : ''}</span><b>${brl(l.v * l.q)}</b><div class="qt"><button data-sq="${n},-1" aria-label="Diminuir">−</button><output>${l.q}</output><button data-sq="${n},1" aria-label="Aumentar">+</button></div></li>`).join('')}</ul><div class="pe"><button class="bt2" data-fecha>Escolher mais</button><button class="bt" data-fechar>Continuar ${brl(soma(sacola))}</button></div>`
+  abre(sacola.length ? `<h2 id="dtit">Sua sacola</h2><ul class="linhas">${sacola.map((l, n) => `<li>${fotoDe(l)}<span>${esc(nomeDe(l))}${extra(l).map(x => `<small>${esc(x)}</small>`).join('')}</span><b>${brl(l.v * l.q)}</b><div class="qt"><button data-sq="${n},-1" aria-label="Diminuir">−</button><output>${l.q}</output><button data-sq="${n},1" aria-label="Aumentar">+</button></div></li>`).join('')}</ul><div class="pe"><button class="bt2" data-fecha>Escolher mais</button><button class="bt" data-fechar>Continuar ${brl(soma(sacola))}</button></div>`
     : `<h2 id="dtit">Sua sacola está vazia</h2><p style="margin:14px 0 22px">Escolha um sabor no cardápio ou monte uma pizza meio a meio.</p><button class="bt" data-montar>Montar minha pizza</button>`, true);
 }
 function fechar() {
   tela = 'fechar'; limpa(); const f = eu, ent = f.entrega !== false;
-  abre(`<h2 id="dtit">Fechar pedido</h2><form id="ffecha" novalidate style="margin-top:18px"><fieldset><legend>Como prefere receber?</legend><div class="seg"><label><input type="radio" name="entrega" value="1" ${ent ? 'checked' : ''}>Entrega</label><label><input type="radio" name="entrega" value="0" ${ent ? '' : 'checked'}>Retirar no balcão</label></div></fieldset>
+  abre(`<h2 id="dtit">Fechar pedido</h2><form id="ffecha" novalidate style="margin-top:18px"><fieldset><legend>Como prefere receber?</legend><div class="seg"><label><input type="radio" name="entrega" value="1" ${ent ? 'checked' : ''}><span>Entrega<small>cerca de ${tempo(cfg.tent)}</small></span></label><label><input type="radio" name="entrega" value="0" ${ent ? '' : 'checked'}><span>Retirar no balcão<small>cerca de ${tempo(cfg.tret)}</small></span></label></div></fieldset>
   <div class="campos"><label class="m">Seu nome<input name="nome" autocomplete="name" value="${esc(f.nome)}"></label><label class="m">WhatsApp com DDD<input name="fone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(f.fone)}"></label>
   <label class="g so">Rua<input name="rua" autocomplete="address-line1" value="${esc(f.rua)}"></label><label class="p so">Número<input name="numero" value="${esc(f.numero)}"></label><label class="m so">Bairro<input name="bairro" value="${esc(f.bairro)}"></label><label class="m so">Referência<input name="ref" value="${esc(f.ref)}"></label>
-  <label class="m">Pagamento<select name="pag"><option>Pix</option><option>Cartão na entrega</option><option>Dinheiro</option></select></label><label class="m" id="ltroco" hidden>Troco para quanto?<input name="troco" inputmode="decimal" placeholder="Ex.: 100"></label><label>Observação do pedido<input name="obs" maxlength="200"></label></div>
+  <label class="m">Pagamento<select name="pag"><option>Pix</option><option>Cartão de crédito</option><option>Cartão de débito</option><option>Dinheiro</option></select></label><label class="m" id="ltroco" hidden>Troco para quanto?<input name="troco" inputmode="decimal" placeholder="Ex.: 100"></label><label>Observação do pedido<input name="obs" maxlength="200"></label></div>
   ${temAlcool() ? '<label class="chk"><input type="checkbox" name="adulto">Tenho 18 anos ou mais (há bebida alcoólica no pedido)</label>' : ''}
   <dl class="tot" id="ftot"></dl><p class="peq" style="margin-top:12px">Demonstração: este pedido é um teste e não será entregue.</p><p class="erro" id="ferro" role="alert"></p><div class="pe"><button type="button" class="bt2" data-sacola>Voltar</button><button class="bt">Enviar pedido</button></div></form>`, true); totais();
 }
 function totais() {
   const f = $('#ffecha'), ent = f.entrega.value === '1', s = soma(sacola), t = ent ? Number(cfg.taxa) : 0;
-  $$('.so', f).forEach(e => e.hidden = !ent); $('#ltroco').hidden = f.pag.value !== 'Dinheiro'; f.pag.options[1].text = ent ? 'Cartão na entrega' : 'Cartão no balcão';
+  $$('.so', f).forEach(e => e.hidden = !ent); $('#ltroco').hidden = f.pag.value !== 'Dinheiro';
   $('#ftot').innerHTML = `<div><dt>Itens</dt><dd>${brl(s)}</dd></div>${ent ? `<div><dt>Entrega</dt><dd>${brl(t)}</dd></div>` : ''}<div class="t"><dt>Total</dt><dd>${brl(s + t)}</dd></div>`; return { ent, s, t };
 }
 const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -160,7 +163,7 @@ dlg.addEventListener('submit', e => {
   const falta = !v('nome') ? ['nome', 'Escreva o seu nome.'] : fone(v('fone')).length < 12 ? ['fone', 'Confira o WhatsApp: precisa do DDD e do número completo.'] : ent && !v('rua') ? ['rua', 'Escreva a rua da entrega.'] : ent && !v('numero') ? ['numero', 'Escreva o número da casa.'] : ent && !v('bairro') ? ['bairro', 'Escreva o bairro.'] : v('pag') === 'Dinheiro' && troco && troco < s + t ? ['troco', `O troco precisa ser para um valor maior que ${brl(s + t)}.`] : f.adulto && !f.adulto.checked ? ['adulto', 'Bebida alcoólica só para maiores de 18 anos. Marque a confirmação ou tire a bebida.'] : null;
   if (falta) { $('#ferro').textContent = falta[1]; f[falta[0]].focus(); return; }
   eu = { ...eu, nome: v('nome'), fone: v('fone'), entrega: ent, ...(ent ? { rua: v('rua'), numero: v('numero'), bairro: v('bairro'), ref: v('ref') } : {}) };
-  const p = { id: novoId(), num: proxNum(), quando: Date.now(), st: 'novo', nome: eu.nome, fone: eu.fone, entrega: ent, end: ent ? `${eu.rua}, ${eu.numero}, ${eu.bairro}${eu.ref ? ` (${eu.ref})` : ''}` : '', taxa: t, total: s + t, pag: ent ? v('pag') : v('pag').replace('na entrega', 'no balcão'), troco: v('pag') === 'Dinheiro' ? troco : 0, obs: v('obs'), itens: sacola.map(l => ({ ...l, nome: nomeDe(l) })) };
+  const p = { id: novoId(), num: proxNum(), quando: Date.now(), st: 'novo', nome: eu.nome, fone: eu.fone, entrega: ent, end: ent ? `${eu.rua}, ${eu.numero}, ${eu.bairro}${eu.ref ? ` (${eu.ref})` : ''}` : '', taxa: t, total: s + t, pag: v('pag'), tempo: ent ? cfg.tent : cfg.tret, troco: v('pag') === 'Dinheiro' ? troco : 0, obs: v('obs'), itens: sacola.map(l => ({ ...l, nome: nomeDe(l) })) };
   eu.ids = [...(eu.ids || []), p.id].slice(-30); gravar('eu', eu); sacola = []; contaSacola(); guardaPedido(p); acompanha(p.id);
 });
 let vendo;
@@ -168,7 +171,7 @@ function acompanha(id) {
   tela = 'acompanha'; vendo = id; const p = pedidos.find(x => x.id === id); if (!p) return fecha();
   const seq = ['novo', 'preparo', p.entrega ? 'saiu' : 'pronto', 'fim'], at = seq.indexOf(p.st);
   abre(`<h2 id="dtit">${p.st === 'cancelado' ? 'Pedido cancelado' : `Pedido nº ${p.num} enviado`}</h2>${p.st === 'cancelado' ? '<p style="margin:14px 0">A pizzaria não conseguiu atender este pedido. Fale com ela pelo WhatsApp.</p>' : `<ol class="passos">${seq.map((s, n) => `<li class="${n <= at ? 'ok' : ''} ${n === at ? 'ag' : ''}">${n === 3 && !p.entrega ? 'Retirado' : PASSOS[s]}</li>`).join('')}</ol>`}
-  <p class="peq">Esta tela muda sozinha quando a pizzaria atualiza o pedido.</p><ul class="linhas">${p.itens.map(l => `<li style="grid-template-columns:1fr auto"><span>${l.q}x ${esc(l.nome)}</span><b>${brl(l.v * l.q)}</b></li>`).join('')}</ul><dl class="tot"><div class="t"><dt>Total</dt><dd>${brl(p.total)}</dd></div></dl>
+  ${p.tempo && !['fim', 'cancelado'].includes(p.st) ? `<p><b>Tempo estimado: ${tempo(p.tempo)}</b></p>` : ''}<p class="peq">Esta tela muda sozinha quando a pizzaria atualiza o pedido.</p><ul class="linhas">${p.itens.map(l => `<li style="grid-template-columns:1fr auto"><span>${l.q}x ${esc(l.nome)}</span><b>${brl(l.v * l.q)}</b></li>`).join('')}</ul><dl class="tot"><div class="t"><dt>Total</dt><dd>${brl(p.total)}</dd></div></dl>
   <div class="acoes" style="margin-top:22px"><a class="bt zap" target="_blank" rel="noopener" href="${esc(zap(cfg.zap, textoPedido(p)))}">Enviar também pelo WhatsApp</a><button class="bt2" data-fecha>Voltar ao site</button></div>`, true);
 }
 function meus() {
@@ -193,7 +196,7 @@ function comanda(p) {
   if (ehMin(p)) return `<article class="${cls} min"><button class="abre" data-min="${p.id}" aria-expanded="false" title="Abrir pedido"><b>Nº ${p.num}</b><span>${esc(p.nome)}</span><i aria-hidden="true"></i></button></article>`;
   const prox = p.st === 'novo' ? ['preparo', 'Aceitar e preparar'] : p.st === 'preparo' ? [p.entrega ? 'saiu' : 'pronto', p.entrega ? 'Saiu para entrega' : 'Pronto para retirar'] : ['saiu', 'pronto'].includes(p.st) ? ['fim', p.entrega ? 'Marcar entregue' : 'Marcar retirado'] : null;
   return `<article class="${cls}"><button class="abre" data-min="${p.id}" aria-expanded="true" title="Minimizar pedido"><b>Nº ${p.num}</b><span>${esc(p.nome)}</span><i aria-hidden="true"></i></button><div>${new Date(p.quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}, ${esc(p.fone)}</div>
-  <ul>${p.itens.map(l => `<li><b>${l.q}x</b> ${esc(l.nome)}${l.obs ? `<small>${esc(l.obs)}</small>` : ''}</li>`).join('')}</ul><div>${p.entrega ? `<b>Entrega:</b> ${esc(p.end)}` : '<b>Retirada no balcão</b>'}</div><div><b>Pagamento:</b> ${esc(p.pag)}${p.troco ? `, troco para ${brl(p.troco)}` : ''}</div>${p.obs ? `<div><b>Obs.:</b> ${esc(p.obs)}</div>` : ''}
+  <ul>${p.itens.map(l => `<li><b>${l.q}x</b> ${esc(l.nome)}${extra(l).map(x => `<small>${esc(x)}</small>`).join('')}</li>`).join('')}</ul><div>${p.entrega ? `<b>Entrega:</b> ${esc(p.end)}` : '<b>Retirada no balcão</b>'}</div><div><b>Pagamento:</b> ${esc(p.pag)}${p.troco ? `, troco para ${brl(p.troco)}` : ''}</div>${p.obs ? `<div><b>Obs.:</b> ${esc(p.obs)}</div>` : ''}
   <div class="tt"><span>Total</span><span>${brl(p.total)}</span></div><div class="acoes">${prox ? `<button class="bt" data-st="${p.id},${prox[0]}">${prox[1]}</button>` : ''}<a class="bt zap" target="_blank" rel="noopener" href="${esc(zap(p.fone, textoCliente(p)))}">Avisar no WhatsApp</a>${p.st === 'novo' ? `<button class="bt2" data-st="${p.id},cancelado">Recusar</button>` : ''}</div></article>`;
 }
 function quadro() {
@@ -206,7 +209,7 @@ function precos() {
   const q = norm(bcard), v = CARDAPIO.filter(i => !q || norm(CATS[i.c] + ' ' + i.n).includes(q)).slice(0, 60);
   $('#tab').innerHTML = v.map(x => { const i = item(x.id), c = (k, r) => `<input inputmode="decimal" data-pr="${i.id},${k}" value="${Number(i[k]).toFixed(2).replace('.', ',')}" aria-label="Preço ${r} de ${esc(i.n)}">`; return `<div><span>${esc(i.n)}<small>${CATS[i.c]}</small></span>${ehPizza(i) ? c('b', 'broto') + c('g', 'grande') : c('p', '') + '<span></span>'}<label><input type="checkbox" data-off="${i.id}" ${i.off ? 'checked' : ''}>Esgotado</label></div>`; }).join('') + (v.length === 60 ? '<p class="peq" style="padding:14px 0">Mostrando 60 itens. Use a busca para achar os outros.</p>' : '');
 }
-function ajustes() { if ($('#faj')) return; $('#pcorpo').innerHTML = `<form class="caixa" id="faj"><h2>Dados da pizzaria</h2><div class="logo"><span class="plogo"></span><div class="acoes"><label class="bt2" style="cursor:pointer">Escolher logo<input type="file" accept="image/*" class="esc flogo"></label><button type="button" class="bt2" data-semlogo hidden>Tirar logo</button></div></div><p class="peq">Use o nome e o logo da pizzaria somente com a autorização dela.</p><div class="campos"><label class="m">Nome<input name="nome" maxlength="40" value="${esc(cfg.nome)}"></label><label class="m">WhatsApp que recebe os pedidos<input name="zap" type="tel" placeholder="DDD e número" value="${esc(cfg.zap)}"></label><label class="p">Abre às<input name="abre" type="time" value="${esc(cfg.abre)}"></label><label class="p">Fecha às<input name="fecha" type="time" value="${esc(cfg.fecha)}"></label><label class="p">Taxa de entrega<input name="taxa" inputmode="decimal" value="${Number(cfg.taxa).toFixed(2).replace('.', ',')}"></label><label class="m">Cidade<input name="cidade" value="${esc(cfg.cidade)}"></label><label class="m">Preço da meio a meio<select name="meio"><option value="maior" ${cfg.meio === 'maior' ? 'selected' : ''}>Sabor de maior valor</option><option value="media" ${cfg.meio === 'media' ? 'selected' : ''}>Média dos dois sabores</option></select></label></div><p class="peq">Sem número de WhatsApp, o botão do cliente abre a lista de contatos para escolher para quem enviar.</p><div><button class="bt">Salvar dados</button></div></form>`; prevLogo(); }
+function ajustes() { if ($('#faj')) return; $('#pcorpo').innerHTML = `<form class="caixa" id="faj"><h2>Dados da pizzaria</h2><div class="logo"><span class="plogo"></span><div class="acoes"><label class="bt2" style="cursor:pointer">Escolher logo<input type="file" accept="image/*" class="esc flogo"></label><button type="button" class="bt2" data-semlogo hidden>Tirar logo</button></div></div><p class="peq">Use o nome e o logo da pizzaria somente com a autorização dela.</p><div class="campos"><label class="m">Nome<input name="nome" maxlength="40" value="${esc(cfg.nome)}"></label><label class="m">WhatsApp que recebe os pedidos<input name="zap" type="tel" placeholder="DDD e número" value="${esc(cfg.zap)}"></label><label class="p">Abre às<input name="abre" type="time" value="${esc(cfg.abre)}"></label><label class="p">Fecha às<input name="fecha" type="time" value="${esc(cfg.fecha)}"></label><label class="p">Taxa de entrega<input name="taxa" inputmode="decimal" value="${Number(cfg.taxa).toFixed(2).replace('.', ',')}"></label><label class="m">Tempo de entrega, em minutos<input name="tent" type="number" min="0" max="300" value="${Number(cfg.tent)}"></label><label class="m">Tempo de retirada, em minutos<input name="tret" type="number" min="0" max="300" value="${Number(cfg.tret)}"></label><label class="m">Cidade<input name="cidade" value="${esc(cfg.cidade)}"></label><label class="m">Preço da meio a meio<select name="meio"><option value="maior" ${cfg.meio === 'maior' ? 'selected' : ''}>Sabor de maior valor</option><option value="media" ${cfg.meio === 'media' ? 'selected' : ''}>Média dos dois sabores</option></select></label></div><p class="peq">Sem número de WhatsApp, o botão do cliente abre a lista de contatos para escolher para quem enviar.</p><div><button class="bt">Salvar dados</button></div></form>`; prevLogo(); }
 function prevLogo() { const l = logoOk(cfg.logo); $$('.plogo').forEach(p => p.innerHTML = l ? `<img src="${l}" alt="Logo atual" class="${cfg.logoF === 'r' ? 'red' : ''}">` : 'Sem logo'); $$('[data-semlogo]').forEach(b => b.hidden = !l); }
 function editaLogo() {
   if (location.hash === '#painel') { history.replaceState(null, '', '#inicio'); rota(); }
@@ -233,7 +236,7 @@ async function importa(f) {
 let armado = 0;
 function zera(b) { if (Date.now() - armado > 5000) { armado = Date.now(); b.textContent = 'Toque de novo para apagar'; return; } armado = 0; pedidos.forEach(p => banco?.doc('pedidos/' + p.id).delete().catch(() => {})); pedidos = []; eu.ids = []; gravar('eu', eu); gravar('pedidos', pedidos); b.textContent = 'Apagar pedidos de teste'; redesenha(); avisa('Pedidos apagados'); }
 function exemplo() {
-  const l = [{ id: 'p-portuguesa', id2: 'p-calabresa', tam: 'g', q: 1, obs: 'sem cebola' }, { id: 'e-carne', id2: null, tam: null, q: 6, obs: '' }, { id: 'd-coca-cola-2-l', id2: null, tam: null, q: 1, obs: '' }].filter(x => item(x.id)); l.forEach(x => { x.v = precoDe(x); x.nome = nomeDe(x); });
+  const l = [{ id: 'p-portuguesa', id2: 'p-calabresa', tam: 'g', q: 1, obs: 'sem cebola' }, { id: 'e-carne', id2: null, tam: null, q: 6, obs: '', ad: ['Limão'] }, { id: 'd-coca-cola-2-l', id2: null, tam: null, q: 1, obs: '' }].filter(x => item(x.id)); l.forEach(x => { x.v = precoDe(x); x.nome = nomeDe(x); });
   const s = soma(l), t = Number(cfg.taxa); guardaPedido({ id: novoId(), num: proxNum(), quando: Date.now(), st: 'novo', nome: 'Cliente de exemplo', fone: '(00) 00000-0000', entrega: true, end: 'Rua de exemplo, 100, Centro', taxa: t, total: s + t, pag: 'Dinheiro', troco: 150, obs: '', itens: l }); toca();
 }
 function redesenha() {
@@ -253,11 +256,11 @@ document.addEventListener('click', e => {
   if (b.id === 'mais') { quantos += 24; return lista(); } if (tem('item')) return abreItem(d.item);
   if (tem('alvo')) { mt.alvo = +d.alvo; mt.busca = ''; return refaz(`[data-alvo="${d.alvo}"]`); }
   if (tem('sab')) { if (mt.meio && mt.alvo === 2) mt.id2 = d.sab; else mt.id = d.sab; refaz(); if (innerWidth <= 900) dlg.scrollTo({ top: 0, behavior: 'smooth' }); return; }
-  if (tem('mq')) { mt.q = Math.min(20, Math.max(1, mt.q + +d.mq)); return refaz(`[data-mq="${d.mq}"]`); } if (tem('uq')) { um.q = Math.min(99, Math.max(1, um.q + +d.uq)); return htmlItem(); }
+  if (tem('mq')) { mt.q = Math.min(20, Math.max(1, mt.q + +d.mq)); return refaz(`[data-mq="${d.mq}"]`); } if (tem('uq')) { um.q = Math.min(99, Math.max(1, um.q + +d.uq)); um.aberto = !!$('.adic')?.open; const s = dlg.scrollTop; htmlItem(); dlg.scrollTop = s; return; }
   if (tem('poe')) return poe(mt); if (tem('poeum')) return poe(um);
   if (tem('sq')) { const [n, q] = d.sq.split(',').map(Number); sacola[n].q += q; if (sacola[n].q < 1) sacola.splice(n, 1); return verSacola(); }
   if (tem('ver')) return acompanha(d.ver);
-  if (tem('denovo')) { const p = pedidos.find(x => x.id === d.denovo); p.itens.forEach(l => { if (item(l.id)) sacola.push({ id: l.id, id2: l.id2 || null, tam: l.tam || null, q: l.q, obs: l.obs || '' }); }); return verSacola(); }
+  if (tem('denovo')) { const p = pedidos.find(x => x.id === d.denovo); p.itens.forEach(l => { if (item(l.id)) sacola.push({ id: l.id, id2: l.id2 || null, tam: l.tam || null, q: l.q, obs: l.obs || '', ad: l.ad || [] }); }); return verSacola(); }
   if (tem('aba')) { aba = d.aba; $('#pcorpo').innerHTML = ''; return painel(); }
   if (tem('min')) { const p = pedidos.find(x => x.id === d.min); if (!p) return; mins[p.id] = !ehMin(p); guardaMins(); return $(`[data-min="${p.id}"]`)?.focus({ preventScroll: true }); }
   if (tem('mtodos')) { noQuadro().forEach(p => mins[p.id] = d.mtodos === '1'); guardaMins(); return $('[data-mtodos]')?.focus({ preventScroll: true }); }
@@ -270,12 +273,13 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (t.name === 'lform') { cfg = { ...cfg, logoF: t.value }; guardaLoja(); prevLogo(); } else if (t.id === 'ltam') { cfg = { ...cfg, logoT: +t.value }; guardaLoja(); } else if (t.id === 'enome') { cfg = { ...cfg, nome: t.value.trim() || PADRAO.nome }; guardaLoja(); }
+  if (t.dataset.ad) { um.ad = t.checked ? [...um.ad, t.dataset.ad] : um.ad.filter(n => n !== t.dataset.ad); um.aberto = true; const n = t.dataset.ad, s = dlg.scrollTop; htmlItem(); dlg.scrollTop = s; $(`[data-ad="${n}"]`).focus({ preventScroll: true }); }
+  else if (t.name === 'lform') { cfg = { ...cfg, logoF: t.value }; guardaLoja(); prevLogo(); } else if (t.id === 'ltam') { cfg = { ...cfg, logoT: +t.value }; guardaLoja(); } else if (t.id === 'enome') { cfg = { ...cfg, nome: t.value.trim() || PADRAO.nome }; guardaLoja(); }
   else if (t.name === 'tam') { mt.tam = t.value; refaz('[name=tam]:checked'); } else if (t.name === 'meio' && t.type === 'radio') { mt.meio = t.value === '1'; mt.alvo = mt.meio ? 2 : 1; refaz('[name=meio]:checked'); } else if (t.form?.id === 'ffecha') totais();
   else if (t.dataset.pr) { const [id, k] = t.dataset.pr.split(','), v = Number(t.value.replace(/\./g, '').replace(',', '.')); if (v > 0) { over[id] = { ...over[id], [k]: v }; guardaLoja(); avisa('Preço atualizado no site'); } else { t.value = Number(item(id)[k]).toFixed(2).replace('.', ','); avisa('Digite um preço, como 45,90.'); } }
   else if (t.dataset.off) { over[t.dataset.off] = { ...over[t.dataset.off], off: t.checked }; guardaLoja(); avisa(t.checked ? 'Marcado como esgotado' : 'Voltou para o cardápio'); } else if (t.classList.contains('flogo') && t.files[0]) { trocaLogo(t.files[0]); t.value = ''; } else if (t.id === 'imp' && t.files[0]) { importa(t.files[0]); t.value = ''; }
 });
-document.addEventListener('submit', e => { if (e.target.id !== 'faj') return; e.preventDefault(); const f = e.target, tx = Number(f.taxa.value.replace(',', '.')); cfg = { ...cfg, nome: f.nome.value.trim() || PADRAO.nome, zap: f.zap.value.trim(), abre: f.abre.value || PADRAO.abre, fecha: f.fecha.value || PADRAO.fecha, taxa: tx >= 0 ? tx : 0, cidade: f.cidade.value.trim(), meio: f.meio.value }; guardaLoja(); avisa('Dados salvos'); });
+document.addEventListener('submit', e => { if (e.target.id !== 'faj') return; e.preventDefault(); const f = e.target, tx = Number(f.taxa.value.replace(',', '.')); cfg = { ...cfg, nome: f.nome.value.trim() || PADRAO.nome, zap: f.zap.value.trim(), abre: f.abre.value || PADRAO.abre, fecha: f.fecha.value || PADRAO.fecha, taxa: tx >= 0 ? tx : 0, tent: Math.max(0, +f.tent.value || 0), tret: Math.max(0, +f.tret.value || 0), cidade: f.cidade.value.trim(), meio: f.meio.value }; guardaLoja(); avisa('Dados salvos'); });
 addEventListener('hashchange', rota);
 
 const hp = $$('#heropz i'); $('#heropz').classList.add('meia'); hp[0].style.backgroundImage = `url(${img('r-pepe')})`; hp[1].style.backgroundImage = `url(${img('r-champ')})`;

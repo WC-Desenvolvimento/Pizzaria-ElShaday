@@ -1,6 +1,6 @@
 # Pedido online de pizzaria (demonstração)
 
-Demonstração da WC Solutions para apresentar um site de pedidos. Não é o site oficial de nenhuma pizzaria e não atende pedidos reais. Nome, horário e taxa de entrega são de exemplo; sabores e preços precisam ser confirmados.
+Demonstração da WC Solutions para apresentar um site de pedidos. Não é o site oficial de nenhuma pizzaria e não atende pedidos reais. Nome, horário de abertura e tempos são de exemplo; sabores e preços precisam ser confirmados.
 
 - `index.html`: página
 - `cardapio.js`: itens, preços e fotos

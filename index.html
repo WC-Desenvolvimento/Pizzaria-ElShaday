@@ -10,12 +10,14 @@
 <meta property="og:image" content="https://wc-desenvolvimento.github.io/Pizzaria-ElShaday/img/previa-link.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:alt" content="Pizza meio a meio diante do forno a lenha"><meta property="og:url" content="https://wc-desenvolvimento.github.io/Pizzaria-ElShaday/"><meta property="og:locale" content="pt_BR"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#1a110f">
 <meta name="claude:search" content="Demonstração de site de pedidos para pizzaria, com fundo escuro e fotos de pizza. O cliente escolhe pizzas inteiras ou meio a meio, esfihas, batatas e bebidas, fecha a sacola e envia o pedido. A pizzaria recebe em uma tela própria, com som, muda o andamento e responde pelo WhatsApp. Também conhecido como cardápio digital ou delivery próprio.">
-<link rel="stylesheet" href="estilo.css?v=3">
+<link rel="stylesheet" href="estilo.css?v=4">
 </head>
 <body>
 <div class="demo"><span>Demonstração</span>
   <nav aria-label="Telas da demonstração"><a href="#inicio" data-tela="site">Site do cliente</a><a href="#painel" data-tela="painel">Tela da pizzaria <b id="nnovos" hidden></b></a><button data-editar>Editar logo</button></nav>
 </div>
+
+<div id="fbalcao" hidden><span></span><button data-sairbalcao>Cancelar</button></div>
 
 <main id="site">
   <header class="topo" id="topo">
@@ -64,15 +66,16 @@
 <main id="painel" hidden>
   <header class="ptopo">
     <div><h1>Pedidos de hoje</h1><p id="presumo"></p></div>
-    <div class="acoes"><button class="bt2" id="som" aria-pressed="false">Ligar o som</button><button class="bt2" id="exemplo">Criar pedido de exemplo</button></div>
+    <div class="acoes"><button class="bt2" id="pausa" aria-pressed="false">Pausar pedidos</button><button class="bt2" id="som" aria-pressed="false">Ligar o som</button><button class="bt2" id="exemplo">Criar pedido de exemplo</button></div>
   </header>
   <div class="cats pab" id="pab" role="tablist" aria-label="Seções do painel"></div>
   <div id="pcorpo"></div>
 </main>
 
 <dialog id="dlg" aria-labelledby="dtit"><div id="dcorpo"></div></dialog>
+<div id="papel" aria-hidden="true"></div>
 <div id="aviso" role="status" aria-live="polite"></div>
-<script src="cardapio.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="cardapio.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

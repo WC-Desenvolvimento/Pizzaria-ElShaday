@@ -187,3 +187,5 @@ input[type=range]{padding:0;border:0;background:none;accent-color:var(--molho2)}
 @page{size:80mm auto;margin:3mm}
 @media print{html,body{background:#fff!important;color:#000}body>*:not(#papel){display:none!important}#papel{display:block;font:13px/1.35 Figtree,sans-serif;color:#000;width:72mm}#papel h1{font:700 18px Figtree,sans-serif;text-align:center}#papel h2{font:700 24px Figtree,sans-serif;text-align:center;margin:4px 0}#papel p{margin:5px 0}#papel hr{border:0;border-top:1px dashed #000}#papel .i{display:flex;justify-content:space-between;gap:8px}#papel .i span:last-child{white-space:nowrap}#papel .tt{font-size:18px;font-weight:700}}
 .duas{align-items:start}
+.cara{display:grid;justify-items:center;gap:10px;margin:24px 0}.cara img{width:112px;height:112px;object-fit:cover;border-radius:26px}.como{padding-left:22px;display:grid;gap:12px;margin:0 0 16px}.como li::marker{color:var(--queijo);font-weight:700}
+.app .demo{display:none}.app .barra{top:0}.app #fbalcao{top:0}

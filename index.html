@@ -8,9 +8,9 @@
 <meta name="description" content="Demonstração de site de pedidos para pizzaria.">
 <meta property="og:type" content="website"><meta property="og:title" content="Monte sua pizza e peça online"><meta property="og:description" content="Escolha dois sabores, veja a pizza pronta na tela e faça o pedido. Site de demonstração.">
 <meta property="og:image" content="https://wc-desenvolvimento.github.io/Pizzaria-ElShaday/img/previa-link.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:alt" content="Pizza meio a meio diante do forno a lenha"><meta property="og:url" content="https://wc-desenvolvimento.github.io/Pizzaria-ElShaday/"><meta property="og:locale" content="pt_BR"><meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#1a110f">
+<meta name="theme-color" content="#1a110f"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Dona Brasa">
 <meta name="claude:search" content="Demonstração de site de pedidos para pizzaria, com fundo escuro e fotos de pizza. O cliente escolhe pizzas inteiras ou meio a meio, esfihas, batatas e bebidas, fecha a sacola e envia o pedido. A pizzaria recebe em uma tela própria, com som, muda o andamento e responde pelo WhatsApp. Também conhecido como cardápio digital ou delivery próprio.">
-<link rel="stylesheet" href="estilo.css?v=4">
+<link rel="stylesheet" href="estilo.css?v=5">
 </head>
 <body>
 <div class="demo"><span>Demonstração</span>
@@ -28,7 +28,7 @@
         <p class="marca" data-nome></p>
         <h1>Uma pizza, duas vontades.</h1>
         <p>Junte dois sabores, veja a pizza pronta na tela e mande o pedido em poucos toques.</p>
-        <div class="acoes"><button class="bt" data-montar>Montar minha pizza</button><a class="bt2" href="#cardapio" data-rola>Ver o cardápio</a></div>
+        <div class="acoes"><button class="bt" data-montar>Montar minha pizza</button><a class="bt2" href="#cardapio" data-rola>Ver o cardápio</a><button class="bt2" data-instala hidden>Instalar o app</button></div>
         <p class="aberto" id="aberto"></p>
         <p class="peq">Site de demonstração, não atende pedidos reais.</p>
       </div>
@@ -55,6 +55,7 @@
   <footer>
     <p class="marca" data-nome></p>
     <p id="rodape"></p>
+    <div><button class="bt2" data-instala hidden>Instalar o app</button></div>
     <p class="peq">Imagens ilustrativas. Nome da pizzaria, horário e taxa de entrega são de exemplo. Sabores e preços precisam ser confirmados pela pizzaria. Bebidas alcoólicas só para maiores de 18 anos.</p>
   </footer>
 
@@ -75,7 +76,7 @@
 <dialog id="dlg" aria-labelledby="dtit"><div id="dcorpo"></div></dialog>
 <div id="papel" aria-hidden="true"></div>
 <div id="aviso" role="status" aria-live="polite"></div>
-<script src="cardapio.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="cardapio.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

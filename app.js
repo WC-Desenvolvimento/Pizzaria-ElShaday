@@ -107,7 +107,47 @@ function aplicaCfg() {
   $('#pausa').textContent = cfg.pausa ? 'Voltar a receber' : 'Pausar pedidos'; $('#pausa').setAttribute('aria-pressed', !!cfg.pausa);
   const ok = f > i ? a >= i && a < f : a >= i || a < f, h = s => s.replace(':', 'h').replace(/h00$/, 'h');
   $('#aberto').textContent = ok ? `Aberto agora, até ${h(cfg.fecha)}` : `Fechado agora. Abre às ${h(cfg.abre)}`; $('#aberto').classList.toggle('nao', !ok || cfg.pausa); if (cfg.pausa) $('#aberto').textContent = 'Pedidos pausados por alguns minutos';
+  marcaApp();
   $('#rodape').textContent = `${cfg.cidade}. Pedidos das ${h(cfg.abre)} às ${h(cfg.fecha)}.`;
+}
+/* ---------- instalar como app: o ícone e o nome vêm de "Editar logo" ---------- */
+let convite = null, podeApp = false; const noApp = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const curto = n => { const c = n.replace(/^(pizzaria|esfiharia)(\s+e\s+(pizzaria|esfiharia))?\s+/i, '') || n; return c.length > 14 ? c.slice(0, 14).trim() : c; };
+const urlDe = f => new URL(f, document.baseURI).href;
+async function icone(l, t, k) { // k = tamanho da logo dentro do ícone; o fundo é a própria logo, desfocada
+  const i = new Image(); i.src = l; await i.decode(); const c = document.createElement('canvas'); c.width = c.height = t; const g = c.getContext('2d'), des = (n, cobre) => { const e = (cobre ? Math.max : Math.min)(n / i.naturalWidth, n / i.naturalHeight), a = i.naturalWidth * e, b = i.naturalHeight * e; g.drawImage(i, (t - a) / 2, (t - b) / 2, a, b); };
+  g.fillStyle = '#1a110f'; g.fillRect(0, 0, t, t); if (k < 1) { g.filter = `blur(${t / 18}px) brightness(.6)`; des(t * 1.2, true); g.filter = 'none'; } g.imageSmoothingQuality = 'high'; des(t * k); return c;
+}
+const blobDe = c => new Promise(k => c.toBlob(k, 'image/png'));
+let marcaFeita = '', filaMarca = Promise.resolve();
+const marcaApp = () => filaMarca = filaMarca.then(fazMarca).catch(() => {});
+async function fazMarca() {
+  if (!podeApp) return; const l = logoOk(cfg.logo), h = [...(cfg.nome + l)].reduce((a, c) => Math.imul(a, 31) + c.charCodeAt(0) | 0, 7) >>> 0; if (marcaFeita === String(h)) return; marcaFeita = String(h);
+  const c = await caches.open('pz-marca'), poe = (f, corpo, tipo) => c.put(urlDe(f), new Response(corpo, { headers: { 'Content-Type': tipo } }));
+  await Promise.all((await c.keys()).filter(q => !q.url.endsWith('/loja.json')).map(q => c.delete(q)));
+  let src = ['192', '512', 'mascara'];
+  if (l) { src = [`a${h}`, `b${h}`, `c${h}`]; for (const [n, t, k] of [[src[0], 192, 1], [src[1], 512, 1], [src[2], 512, .8]]) await poe(`icones/${n}.png`, await blobDe(await icone(l, t, k)), 'image/png'); }
+  await poe('app.webmanifest', JSON.stringify({ id: urlDe('./'), name: cfg.nome, short_name: curto(cfg.nome), description: 'Pedido online da pizzaria', lang: 'pt-BR', start_url: urlDe('./'), scope: urlDe('./'), display: 'standalone', background_color: '#1a110f', theme_color: '#1a110f', icons: src.map((n, i) => ({ src: urlDe(`icones/${n}.png`), sizes: i ? '512x512' : '192x192', type: 'image/png', purpose: i === 2 ? 'maskable' : 'any' })) }), 'application/manifest+json');
+  await poe('loja.json', JSON.stringify(cfg), 'application/json');
+  const liga = (rel, href) => { $(`link[rel="${rel}"]`)?.remove(); const e = document.createElement('link'); e.rel = rel; e.href = href; document.head.append(e); };
+  liga('apple-touch-icon', l ? (await icone(l, 180, 1)).toDataURL('image/png') : urlDe('icones/apple.png')); $('meta[name="apple-mobile-web-app-title"]').content = curto(cfg.nome); liga('manifest', urlDe('app.webmanifest') + '?m=' + h);
+}
+(async () => {
+  if (window.claude || !('serviceWorker' in navigator) || !('caches' in window)) return;
+  try {
+    if (!ler('cfg', null)) { const g = await (await caches.open('pz-marca')).match(urlDe('loja.json')); if (g) { cfg = { ...PADRAO, ...await g.json() }; gravar('cfg', cfg); aplicaCfg(); } }
+    await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) await new Promise(k => { navigator.serviceWorker.addEventListener('controllerchange', k, { once: true }); setTimeout(k, 3000); });
+    podeApp = true; $$('[data-instala]').forEach(b => b.hidden = noApp); await marcaApp();
+  } catch {}
+})();
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); convite = e; }); addEventListener('appinstalled', () => { convite = null; if (tela === 'app') fecha(); avisa('App instalado'); });
+if (noApp) document.documentElement.classList.add('app');
+async function instala() {
+  await marcaApp(); if (convite) { const c = convite; convite = null; c.prompt(); return; }
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), cel = /Android/.test(navigator.userAgent), l = logoOk(cfg.logo);
+  const p = ios ? ['Abra este site no Safari.', 'Toque em Compartilhar, o quadrado com a seta para cima.', 'Escolha “Adicionar à Tela de Início” e toque em Adicionar.'] : cel ? ['Abra este site no Chrome.', 'Toque nos três pontinhos, no alto da tela.', 'Escolha “Instalar app” ou “Adicionar à tela inicial”.'] : ['Abra este site no Chrome ou no Edge.', 'Clique no ícone de instalar, no fim da barra de endereço.', 'Confirme em Instalar.'];
+  tela = 'app'; abre(`<h2 id="dtit">Instalar o app</h2><div class="cara"><img src="${l || 'icones/192.png'}" alt=""><b>${esc(curto(cfg.nome))}</b></div><ol class="como">${p.map(x => `<li>${x}</li>`).join('')}</ol><p class="peq">Se já estiver instalado, procure o ícone na tela do aparelho.</p><div class="pe"><button class="bt" data-fecha>Entendi</button></div>`, true);
 }
 let cat = 'pizzas', filtro = '', busca = '', quantos = 16;
 const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -329,7 +369,7 @@ function editaLogo() {
 }
 async function trocaLogo(f) { // reduz a imagem para caber no banco e abrir rápido
   const u = URL.createObjectURL(f), i = new Image();
-  try { i.src = u; await i.decode(); const k = Math.min(1, 480 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(i.naturalWidth * k)); c.height = Math.max(1, Math.round(i.naturalHeight * k)); const g = c.getContext('2d'); g.drawImage(i, 0, 0, c.width, c.height); let d = c.toDataURL('image/webp', .85); if (d.length > 190000) { g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#1a110f'; g.fillRect(0, 0, c.width, c.height); d = c.toDataURL('image/jpeg', .8); } cfg = { ...cfg, logo: d }; guardaLoja(); prevLogo(); avisa('Logo colocado no site'); }
+  try { i.src = u; await i.decode(); const k = Math.min(1, 512 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(i.naturalWidth * k)); c.height = Math.max(1, Math.round(i.naturalHeight * k)); const g = c.getContext('2d'); g.drawImage(i, 0, 0, c.width, c.height); let d = c.toDataURL('image/webp', .85); if (d.length > 190000) { g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#1a110f'; g.fillRect(0, 0, c.width, c.height); d = c.toDataURL('image/jpeg', .8); } cfg = { ...cfg, logo: d }; guardaLoja(); prevLogo(); avisa('Logo colocado no site'); }
   catch { avisa('Não consegui abrir essa imagem. Tente uma foto JPG ou PNG.'); } finally { URL.revokeObjectURL(u); }
 }
 function copia() { if ($('#bkp')) return; $('#pcorpo').innerHTML = `<div class="caixa" id="bkp"><h2>Backup</h2><p>Guarde os clientes, os pedidos, os preços e os dados da pizzaria em um arquivo. Ele abre em qualquer aparelho com este sistema.</p><div class="acoes"><button class="bt" data-exp>Baixar backup</button><label class="bt2" style="cursor:pointer">Abrir backup<input type="file" id="imp" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0"></label></div></div><div class="caixa"><h2>Preparar a apresentação</h2><p>Crie clientes e pedidos inventados para mostrar o histórico cheio, ou apague tudo para começar de novo. Preços e dados da pizzaria continuam.</p><div class="acoes"><button class="bt2" data-povoa>Criar histórico de exemplo</button><button class="bt2" data-zera>Apagar clientes e pedidos</button></div></div>`; }
@@ -367,6 +407,7 @@ document.addEventListener('click', e => {
   if (tem('imprime')) return imprime(d.imprime); if (tem('csv')) return planilha(d.csv); if (tem('povoa')) return povoa();
   if (tem('novolb')) return void $('#lbs').insertAdjacentHTML('beforeend', telaEntrega.lb({ n: '', v: 0 })); if (tem('novolc')) return void $('#lcs').insertAdjacentHTML('beforeend', telaEntrega.lc({ c: '', t: 'p' })); if (tem('tira')) return b.closest('.lin').remove();
   if (tem('apcli')) { if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Toque de novo para apagar tudo deste cliente'; return; } const id = d.apcli; pedidos.filter(p => chaveCli(p.fone) === id).forEach(p => sobe('pedidos/' + p.id, null)); pedidos = pedidos.filter(p => chaveCli(p.fone) !== id); gravar('pedidos', pedidos); delete clientes[id]; gravar('clientes', clientes); sobe('clientes/' + id, null); fecha(); painel(); return avisa('Cadastro apagado'); }
+  if (tem('instala')) return instala();
   if (tem('editar')) return editaLogo(); if (tem('fecha')) return fecha(); if (tem('montar')) return montar(); if (tem('sacola')) return verSacola(); if (tem('pedidos')) return meus(); if (tem('fechar')) return fechar();
   if (tem('cat')) { cat = d.cat; filtro = ''; busca = $('#busca').value = ''; quantos = 16; lista(); return $('#cardapio').scrollIntoView(); }
   if (tem('filtro')) { filtro = filtro === d.filtro ? '' : d.filtro; quantos = 16; return lista(); }
